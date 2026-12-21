@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.5.0](https://github.com/Lucaka/astro-blog/compare/astro-blog-v0.4.0...astro-blog-v0.5.0) (2026-12-21)
+
+
+### ✨ New Features
+
+* [BlackHole] - 戴森板能量擷取彩蛋與宇宙觀測站面板 ([#34](https://github.com/Lucaka/astro-blog/issues/34)) ([efca43f](https://github.com/Lucaka/astro-blog/commit/efca43f44a6199a025d9995111f6b4ae8e18a6ab))
+
+
+### 🐛 Bug Fixes
+
+* [Base] - 升級 Astro 至 7.5.2 以修復安全漏洞 ([#33](https://github.com/Lucaka/astro-blog/issues/33)) ([61973ed](https://github.com/Lucaka/astro-blog/commit/61973ed55877931388e4aeae9c51ade032dee1ca))
+
 ## [0.4.0](https://github.com/Lucaka/astro-blog/compare/astro-blog-v0.3.0...astro-blog-v0.4.0) (2026-11-10)
 
 
