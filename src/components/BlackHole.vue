@@ -14,7 +14,10 @@ import { createGravityGrid } from "../three/blackhole/gravityGrid";
 import { createAccretionDisk } from "../three/blackhole/accretionDisk";
 import { createJets } from "../three/blackhole/jets";
 import { LensingShader } from "../three/blackhole/lensingShader";
-import { createDysonSphere } from "../three/blackhole/dysonSphere";
+import {
+  createDysonSphere,
+  DYSON_CHARGE_TARGET,
+} from "../three/blackhole/dysonSphere";
 import { createEinsteinRing } from "../three/blackhole/einsteinRing";
 import { createTidalDebris } from "../three/blackhole/tidalDebris";
 import { createContentStars } from "../three/blackhole/contentStars";
@@ -50,6 +53,8 @@ import ReadingPanel from "./ReadingPanel.vue";
 import QuickSearch from "./QuickSearch.vue";
 import UniverseGate from "./UniverseGate.vue";
 import GraphicsSettings from "./GraphicsSettings.vue";
+import DysonChargeToast from "./DysonChargeToast.vue";
+import ObservatoryPanel from "./ObservatoryPanel.vue";
 
 // Post metadata comes from the Markdown content collection via index.astro,
 // along with the active locale. Provide one locale-bound `t` to every child
@@ -170,6 +175,9 @@ const hoverStyle = ref<{ left: string; top: string } | null>(null);
 // server-rendered Markdown body (read from the hidden node by slug).
 const selectedPost = ref<Post | null>(null);
 const selectedHtml = ref("");
+const observatoryOpen = ref(false);
+const dysonChargeCount = ref(0);
+const showDysonCharge = ref(false);
 
 // Legend filter: empty set = show every category.
 const activeCategories = ref<Set<PostCategory>>(new Set());
@@ -184,6 +192,30 @@ let flyToPostAndOpen: (post: Post) => void = () => {};
 let applyFilter: (categories: Set<PostCategory>) => void = () => {};
 let requestGroupView: () => void = () => {};
 let highlightStar: (slug: string | null) => void = () => {};
+let resetDysonPlates: () => void = () => {};
+let chargeToastTimer = 0;
+let observatoryTimer = 0;
+
+function flashDysonCharge(count: number) {
+  dysonChargeCount.value = count;
+  showDysonCharge.value = true;
+  window.clearTimeout(chargeToastTimer);
+  chargeToastTimer = window.setTimeout(() => {
+    showDysonCharge.value = false;
+  }, 2000);
+}
+
+function closeObservatory() {
+  observatoryOpen.value = false;
+}
+
+function resetObservatory() {
+  window.clearTimeout(observatoryTimer);
+  resetDysonPlates();
+  dysonChargeCount.value = 0;
+  showDysonCharge.value = false;
+  observatoryOpen.value = false;
+}
 
 // Sidebar hover/focus -> glow up the matching star in the scene. Stars from
 // other galaxies simply aren't found, so the highlight is a no-op for them.
@@ -447,6 +479,7 @@ onMounted(async () => {
   const accretionDisk = createAccretionDisk({ count: boot.disk });
   const jets = createJets({ countPerJet: boot.jets });
   const dysonSphere = createDysonSphere();
+  dysonSphere.setCoarsePointer(coarsePointer);
   const einsteinRing = createEinsteinRing();
   const tidalDebris = createTidalDebris();
 
@@ -659,7 +692,12 @@ onMounted(async () => {
   let wallDwell = 0;
 
   function startToGroup() {
-    if (viewMode.value !== "galaxy" || selectedPost.value) return;
+    if (
+      viewMode.value !== "galaxy" ||
+      selectedPost.value ||
+      observatoryOpen.value
+    )
+      return;
     viewMode.value = "toGroup";
     controls.enabled = false;
     exitCharge = 0;
@@ -691,7 +729,12 @@ onMounted(async () => {
   // directly through one dip instead of chaining two via the group view.
   function startToGalaxy(galaxy: Galaxy) {
     const from = viewMode.value;
-    if ((from !== "group" && from !== "galaxy") || selectedPost.value) return;
+    if (
+      (from !== "group" && from !== "galaxy") ||
+      selectedPost.value ||
+      observatoryOpen.value
+    )
+      return;
     viewMode.value = "toGalaxy";
     controls.enabled = false;
     flight = null;
@@ -814,8 +857,40 @@ onMounted(async () => {
     setPointer(event);
     raycaster.setFromCamera(pointer, camera);
     if (viewMode.value === "galaxy") {
+      contentStars.group.updateMatrixWorld(true);
       const hit = raycaster.intersectObjects(contentStars.pickables, false)[0];
-      if (hit) openPost(hit.object.userData.post as Post);
+      if (hit) {
+        openPost(hit.object.userData.post as Post);
+        return;
+      }
+      if (selectedPost.value || observatoryOpen.value) return;
+      dysonSphere.group.updateMatrixWorld(true);
+      const plateHit = raycaster.intersectObjects(
+        dysonSphere.pickables,
+        false,
+      )[0];
+      if (!plateHit) return;
+      const index = dysonSphere.plateIndexFromObject(plateHit.object);
+      if (index < 0) return;
+      if (dysonSphere.isComplete()) {
+        observatoryOpen.value = true;
+        return;
+      }
+      const result = dysonSphere.chargePlate(index);
+      if (!result.charged) return;
+      flashDysonCharge(result.count);
+      if (result.count >= DYSON_CHARGE_TARGET) {
+        const reduced = osReduced.value || graphics.reducedMotion === true;
+        if (reduced) {
+          observatoryOpen.value = true;
+        } else {
+          dysonSphere.pulseCharged();
+          window.clearTimeout(observatoryTimer);
+          observatoryTimer = window.setTimeout(() => {
+            if (!selectedPost.value) observatoryOpen.value = true;
+          }, 500);
+        }
+      }
     } else if (viewMode.value === "group") {
       const hit = raycaster.intersectObjects(impostors.pickables, false)[0];
       if (hit) startToGalaxy(hit.object.userData.galaxy as Galaxy);
@@ -831,6 +906,7 @@ onMounted(async () => {
       viewMode.value !== "galaxy" ||
       transition ||
       selectedPost.value ||
+      observatoryOpen.value ||
       galaxies.length < 2 ||
       !nearExitWall.value
     ) {
@@ -996,7 +1072,7 @@ onMounted(async () => {
       accretionDisk.update(simDt, camera);
       gravityGrid.update(simDt);
       jets.update(simDt);
-      dysonSphere.update(simDt);
+      dysonSphere.update(simDt, dt, reducedMotion);
       // Content stars get real dt for hover/filter easing, `motion` for orbits.
       contentStars.update(dt, motion, camera);
     }
@@ -1110,12 +1186,15 @@ onMounted(async () => {
 
     // Hover picking: skip while a post is open (the panel covers the scene)
     // or while a view transition is flying the camera.
-    if (selectedPost.value || transition) {
+    if (selectedPost.value || observatoryOpen.value || transition) {
       contentStars.hovered = null;
       hoveredPost.value = null;
       impostors.hovered = null;
       hoveredGalaxy.value = null;
+      dysonSphere.hoverPlate(null);
+      renderer.domElement.style.cursor = "default";
     } else if (viewMode.value === "group") {
+      dysonSphere.hoverPlate(null);
       contentStars.hovered = null;
       hoveredPost.value = null;
       raycaster.setFromCamera(pointer, camera);
@@ -1139,11 +1218,13 @@ onMounted(async () => {
       impostors.hovered = null;
       hoveredGalaxy.value = null;
       raycaster.setFromCamera(pointer, camera);
+      contentStars.group.updateMatrixWorld(true);
       const hit = raycaster.intersectObjects(contentStars.pickables, false)[0];
       const mesh = (hit?.object as THREE.Mesh) ?? null;
       contentStars.hovered = mesh;
-      renderer.domElement.style.cursor = mesh ? "pointer" : "default";
       if (mesh) {
+        dysonSphere.hoverPlate(null);
+        renderer.domElement.style.cursor = "pointer";
         hoveredPost.value = mesh.userData.post as Post;
         // Float the tooltip just above the star's projected screen position.
         projected.copy(mesh.position).project(camera);
@@ -1154,13 +1235,25 @@ onMounted(async () => {
         };
       } else {
         hoveredPost.value = null;
+        dysonSphere.group.updateMatrixWorld(true);
+        const plateHit = raycaster.intersectObjects(
+          dysonSphere.pickables,
+          false,
+        )[0];
+        const plateIndex = plateHit
+          ? dysonSphere.plateIndexFromObject(plateHit.object)
+          : -1;
+        dysonSphere.hoverPlate(plateIndex >= 0 ? plateIndex : null);
+        renderer.domElement.style.cursor =
+          plateIndex >= 0 ? "pointer" : "default";
       }
     }
 
     // OrbitControls' update() re-clamps the camera to its distance limits,
     // which would fight the transition's own camera flight — skip it there.
     // Also hold the pose while a post is open (see the selectedPost watch).
-    if (!transition && !selectedPost.value) controls.update();
+    if (!transition && !selectedPost.value && !observatoryOpen.value)
+      controls.update();
 
     // Feed the lensing pass how edge-on the disk is: 0 looking straight down
     // at it, 1 with the camera in its plane. Drives the fold-over arcs
@@ -1218,9 +1311,15 @@ onMounted(async () => {
   // the scene and freezes orbit the same way a click does.
   adoptLandingDeepLink();
 
+  resetDysonPlates = () => {
+    dysonSphere.reset();
+  };
+
   onBeforeUnmount(() => {
     stop();
     window.clearTimeout(hintTimer);
+    window.clearTimeout(chargeToastTimer);
+    window.clearTimeout(observatoryTimer);
     window.removeEventListener("universe:history", handleUniverseHistory);
     window.removeEventListener("resize", handleResize);
     window.removeEventListener(
@@ -1243,7 +1342,11 @@ onMounted(async () => {
     el.removeChild(renderer.domElement);
 
     scene.traverse((object) => {
-      if (object instanceof THREE.Mesh || object instanceof THREE.Points) {
+      if (
+        object instanceof THREE.Mesh ||
+        object instanceof THREE.Points ||
+        object instanceof THREE.Line
+      ) {
         object.geometry.dispose();
         const material = object.material;
         if (Array.isArray(material)) {
@@ -1283,26 +1386,26 @@ onMounted(async () => {
       <UniverseBreadcrumb
         :view-mode="viewMode"
         :active-galaxy="activeGalaxy"
-        :hidden="!!selectedPost"
+        :hidden="!!selectedPost || observatoryOpen"
         @open-group="openGroupView"
       />
 
       <QuickSearch
         :posts="allPosts"
-        :hidden="!!selectedPost"
+        :hidden="!!selectedPost || observatoryOpen"
         @fly="onSearchFly"
         @open="onSearchOpen"
       />
 
       <!-- Profile link. Narrow: own row under the language switch. Wide: inline
            to its left. Hidden with the other corner controls while reading. -->
-      <GitHubLink :hidden="!!selectedPost" />
+      <GitHubLink :hidden="!!selectedPost || observatoryOpen" />
 
       <!-- Article list sidebar: a normal blog-style index for quick browsing.
          Hovering an entry highlights its star; clicking opens the post. -->
       <PostListSidebar
         :posts="allPosts"
-        :active="!selectedPost && viewMode === 'galaxy'"
+        :active="!selectedPost && !observatoryOpen && viewMode === 'galaxy'"
         @hover="hoverListPost"
         @open="openFromList"
       />
@@ -1310,7 +1413,7 @@ onMounted(async () => {
       <!-- Category legend: click a category to spotlight only its stars. -->
       <CategoryLegend
         :active="activeCategories"
-        :hidden="!!selectedPost || viewMode !== 'galaxy'"
+        :hidden="!!selectedPost || observatoryOpen || viewMode !== 'galaxy'"
         @toggle="toggleCategory"
       />
 
@@ -1328,7 +1431,7 @@ onMounted(async () => {
 
       <!-- Corner "?" button + controls guide panel. Gear sits just to its left. -->
       <GraphicsSettings
-        :hidden="!!selectedPost"
+        :hidden="!!selectedPost || observatoryOpen"
         :settings="graphics"
         :fps="fps"
         :throttled="throttled"
@@ -1354,7 +1457,16 @@ onMounted(async () => {
           }
         "
       />
-      <InfoGuide :hidden="!!selectedPost" :multi-galaxy="galaxies.length > 1" />
+      <InfoGuide
+        :hidden="!!selectedPost || observatoryOpen"
+        :multi-galaxy="galaxies.length > 1"
+      />
+
+      <DysonChargeToast
+        :show="showDysonCharge && !observatoryOpen && !selectedPost"
+        :count="dysonChargeCount"
+        :target="DYSON_CHARGE_TARGET"
+      />
 
       <!-- Hover tooltip: minimal card floated above the focused star. -->
       <StarTooltip
@@ -1378,6 +1490,14 @@ onMounted(async () => {
         :post="selectedPost"
         :html="selectedHtml"
         @close="closeModal"
+      />
+
+      <ObservatoryPanel
+        :open="observatoryOpen && !selectedPost"
+        :posts="allPosts"
+        :galaxy-count="galaxies.length"
+        @close="closeObservatory"
+        @reset="resetObservatory"
       />
     </template>
   </div>

@@ -173,6 +173,16 @@ export const UI = {
     "settings.reducedHint": "暫停漂移與非必要動畫",
     "settings.note": "設定會記在此裝置。開啟文章時會暫停場景動態以省電。",
     "settings.fps": "FPS {n}",
+
+    // Dyson-plate observatory easter egg
+    "observatory.title": "宇宙觀測站",
+    "observatory.close": "關閉觀測站",
+    "observatory.posts": "文章",
+    "observatory.galaxies": "星系",
+    "observatory.categories": "分類",
+    "observatory.stack": "技術",
+    "observatory.repo": "GitHub 儲存庫",
+    "observatory.reset": "重置",
   },
 
   en: {
@@ -348,6 +358,16 @@ export const UI = {
     "settings.note":
       "Saved on this device. Opening an article pauses scene motion.",
     "settings.fps": "FPS {n}",
+
+    // Dyson-plate observatory easter egg
+    "observatory.title": "Observatory",
+    "observatory.close": "Close observatory",
+    "observatory.posts": "Posts",
+    "observatory.galaxies": "Galaxies",
+    "observatory.categories": "Categories",
+    "observatory.stack": "Stack",
+    "observatory.repo": "GitHub repository",
+    "observatory.reset": "Reset",
   },
 } as const satisfies Record<Locale, Record<string, string>>;
 
