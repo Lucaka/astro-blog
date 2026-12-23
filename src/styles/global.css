@@ -450,3 +450,10 @@
     color: #fff;
   }
 }
+
+/* Readers who ask for less transparency get a solid sheet. */
+@media (prefers-reduced-transparency: reduce) {
+  .glass-panel {
+    background-color: var(--color-panel);
+  }
+}
