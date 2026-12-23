@@ -45,7 +45,9 @@ const emit = defineEmits<{
         ></span>
         {{ catLabel(post.category) }}
       </div>
-      <h2 class="mt-3 mb-1.5 leading-[1.2] font-bold text-balance text-panel">
+      <h2
+        class="mt-3 mb-1.5 text-[length:var(--text-panel)] leading-[1.2] font-bold text-balance text-ink"
+      >
         {{ post.title }}
       </h2>
       <div class="text-reading text-ink-meta">
