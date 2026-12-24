@@ -19,7 +19,7 @@ const props = withDefaults(
     tag?: string;
     /** aria-label for the × close button; defaults to the localized "Close". */
     closeLabel?: string;
-    /** Reading card: opaque enough (about 80%) that body text stays solid. */
+    /** Reading card: slightly more opaque than the guide so body text stays sharp. */
     solid?: boolean;
   }>(),
   { align: "center", tag: "section", solid: false },
@@ -49,16 +49,19 @@ const scrimClass =
 const panelClass = [
   "glass-panel relative overflow-y-auto rounded-panel border border-line",
   "px-panel-x py-8 pr-16 text-ink shadow-glass backdrop-blur-lg",
-  props.solid ? "bg-panel/80" : "bg-panel/55",
+  // Desktop reading glass is ~68% so the black hole behind it stays faintly
+  // visible; centered cards stay at 55%. Mobile reading stays near 80%.
+  props.solid ? "bg-panel/68" : "bg-panel/55",
   // Mobile: full-bleed sheet. Reading stays near 80% so type doesn't pick up bloom.
   "max-sm:h-dvh max-sm:max-w-full max-sm:rounded-none max-sm:border-x-0",
   props.solid ? "max-sm:bg-panel-deep/80" : "max-sm:bg-panel-deep/72",
   "max-sm:px-[calc(1.25rem+var(--safe-l))] max-sm:pt-[calc(1.75rem+var(--safe-t))]",
   "max-sm:pb-[calc(2.5rem+var(--safe-b))] max-sm:pr-[calc(3.5rem+var(--safe-r))]",
-  // Docked-right (reading) card is wider/taller and becomes a full sheet on
-  // mobile; the centered (guide) card stays a fixed-width centered card.
+  // Docked-right (reading) card is a moderately wide right-side panel and
+  // becomes a full sheet on mobile; the centered (guide) card stays a
+  // fixed-width centered card. Floor at 440px so small desktops never shrink.
   props.align === "end"
-    ? "max-h-[min(84vh,calc(100dvh-9.5rem))] w-[min(440px,92vw)] max-sm:max-h-none max-sm:w-full"
+    ? "max-h-[min(86vh,calc(100dvh-7.5rem))] w-[min(640px,max(440px,55vw))] max-sm:max-h-none max-sm:w-full"
     : "max-h-[min(80vh,calc(100dvh-9.5rem))] w-[min(400px,92vw)]",
 ].join(" ");
 
