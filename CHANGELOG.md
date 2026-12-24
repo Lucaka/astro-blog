@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.6.0](https://github.com/Lucaka/astro-blog/compare/astro-blog-v0.5.0...astro-blog-v0.6.0) (2026-12-24)
+
+
+### ✨ New Features
+
+* [GlassPanel] - 加寬桌機閱讀面板並微調玻璃透明度 ([#37](https://github.com/Lucaka/astro-blog/issues/37)) ([e7f3e8b](https://github.com/Lucaka/astro-blog/commit/e7f3e8b532c92b11d7f39d21aacfb8048a09b0da))
+
+
+### 🔧 Maintenance
+
+* [Base] - 新增 content 分支自動開啟 PR 的 workflow ([#36](https://github.com/Lucaka/astro-blog/issues/36)) ([5c0bbf9](https://github.com/Lucaka/astro-blog/commit/5c0bbf9cf05cb52ff2f342c2d3c8f9946f5fc1cc))
+
 ## [0.5.0](https://github.com/Lucaka/astro-blog/compare/astro-blog-v0.4.0...astro-blog-v0.5.0) (2026-12-21)
 
 
